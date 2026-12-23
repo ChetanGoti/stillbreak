@@ -23,7 +23,13 @@ npm run test:ui  # builds, then plays the game in Chrome
 npm run deploy   # builds, then publishes to GitHub Pages
 ```
 
-There are two rides. **Ride the city** is the connected 960 m course through seven places. **Riptide** is one endless wave.
+There are three rides. **Ride the city** is the connected 960 m course through seven places. **Riptide** is one endless wave. The **60-second run** is the city against the clock, for a score:
+
+- Landed tricks score most, and more when combined. The same trick again pays less each time.
+- Drifts score what the drift counter shows. Speed scores on new ground.
+- Reach the last ramp in time and the clock stops: you are paid for the seconds left, and every trick in the final jump counts.
+
+At the end you get a picture card of your best moment and a challenge link such as `?beat=12480&by=Sam`, which sets that score as the target for whoever opens it. There is no server: the score is in the link, so treat it as a friendly bet and not a record.
 
 | Riding | | In the air | |
 |---|---|---|---|

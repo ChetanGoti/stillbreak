@@ -52,6 +52,12 @@ export class Gfx {
   }
   q(mat, target) { this.fsq.material = mat; this.r.setRenderTarget(target); this.r.render(this.fs, this.fc); }
 
+  /** Pictures for the share card: finished frames that stay on the graphics chip until they are read back, so taking one never holds up the ride. */
+  film(W, H, old) { if (old && old.width === W && old.height === H) return old; old?.dispose(); return new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }); }
+  /** Lay the frame over what is in `to`; shares of 1, 1/2, 1/3 and so on give the average of all of them. */
+  blend(to, share) { const m = this.mFin, r = this.r, was = r.autoClear; m.blending = THREE.CustomBlending; m.blendSrc = THREE.ConstantAlphaFactor; m.blendDst = THREE.OneMinusConstantAlphaFactor; m.blendAlpha = share; r.autoClear = false; this.q(m, to); r.autoClear = was; m.blending = THREE.NormalBlending; r.setRenderTarget(null); }
+  develop(from, canvas) { const W = (canvas.width = from.width), H = (canvas.height = from.height), px = new Uint8Array(W * H * 4), im = new ImageData(W, H), row = W * 4; this.r.readRenderTargetPixels(from, 0, 0, W, H, px); for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * row, (H - y) * row), y * row); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; canvas.getContext('2d').putImageData(im, 0, 0); return canvas; }
+
   renderReflection(scene, cam, hide) {
     const v = this.refl.cam; cam.updateMatrixWorld(); const p = _p.setFromMatrixPosition(cam.matrixWorld); if (p.y < 0.02) return false;
     // mirror across y=0
@@ -62,7 +68,7 @@ export class Gfx {
     const vis = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); const au = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = this._shadowDone ? false : au; this.r.setRenderTarget(this.reflRT); this.r.clear(); this.r.render(scene, v); this.r.shadowMap.autoUpdate = au; hide.forEach((o, i) => { o.visible = vis[i]; }); this.didShadow = true; return true;
   }
 
-  render(scene, cam, { reflect = false, hide = [] } = {}) {
+  render(scene, cam, { reflect = false, hide = [], to = null, share = 1 } = {}) {
     const r = this.r, L = this.look; r.info.reset(); this.refl.on.value = 0; this.didShadow = false; if (reflect && this.renderReflection(scene, cam, hide)) this.refl.on.value = 1;
     const au = r.shadowMap.autoUpdate; if (this.didShadow) r.shadowMap.autoUpdate = false; r.setRenderTarget(this.main); r.clear(); r.render(scene, cam); r.shadowMap.autoUpdate = au; this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
     const D = this.main.depthTexture, C = this.main.texture;
@@ -72,7 +78,7 @@ export class Gfx {
     let up = this.b[this.b.length - 1][0]; for (let i = this.b.length - 2; i >= 0; i--) { this.mUp.uniforms.tC.value = up.texture; this.mUp.uniforms.tB.value = this.b[i][0].texture; this.mUp.uniforms.uPx.value.set(0.5 / up.width, 0.5 / up.height); this.q(this.mUp, this.b[i][1]); up = this.b[i][1]; }
     // sun shafts
     _p.copy(SUN).multiplyScalar(1000).add(cam.getWorldPosition(_t)).project(cam); cam.getWorldDirection(_look); const fr = clamp((_look.dot(SUN) - 0.25) * 2.2); const showRay = fr > 0.01 && L.rays > 0; if (showRay) { const u = this.mRay.uniforms; u.tC.value = C; u.tD.value = D; u.uS.value.set(_p.x * 0.5 + 0.5, _p.y * 0.5 + 0.5); u.uA.value = 0.34 * fr * L.rays; this.q(this.mRay, this.ray); }
-    const u = this.mFin.uniforms; u.tC.value = C; u.tA.value = this.ao ? this.ao1.texture : this.white; u.tB.value = up.texture; u.tR.value = showRay ? this.ray.texture : this.black; u.uAO.value = this.ao ? 0.9 : 0; u.uExp.value = L.exposure; u.uSat.value = L.sat; u.uVig.value = L.vig + L.boost * 0.16; u.uBoost.value = L.boost; u.uSpeed.value = L.speed; u.uFlash.value = L.flash; u.uFade.value = L.fade; u.uBloom.value = L.bloom; u.uAsp.value = this.w / this.h; u.uTeal.value = L.teal; u.uPl.value.copy(L.pulse); this.q(this.mFin, null);
+    const u = this.mFin.uniforms; u.tC.value = C; u.tA.value = this.ao ? this.ao1.texture : this.white; u.tB.value = up.texture; u.tR.value = showRay ? this.ray.texture : this.black; u.uAO.value = this.ao ? 0.9 : 0; u.uExp.value = L.exposure; u.uSat.value = L.sat; u.uVig.value = L.vig + L.boost * 0.16; u.uBoost.value = L.boost; u.uSpeed.value = L.speed; u.uFlash.value = L.flash; u.uFade.value = L.fade; u.uBloom.value = L.bloom; u.uAsp.value = cam.aspect; u.uTeal.value = L.teal; u.uPl.value.copy(L.pulse); if (to) this.blend(to, share); else this.q(this.mFin, null);
   }
 }
 const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _look = new THREE.Vector3(), _up = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _pl = new THREE.Plane(), _c = new THREE.Vector4(), UP = new THREE.Vector3(0, 1, 0);

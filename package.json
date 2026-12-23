@@ -8,7 +8,7 @@
     "dev": "vite --port 5188 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5189",
-    "test": "node tools/test-sim.mjs && node tools/test-wave.mjs",
+    "test": "node tools/test-sim.mjs && node tools/test-wave.mjs && node tools/test-minute.mjs",
     "film": "node tools/record.mjs",
     "test:ui": "npm run build && node tools/test-ui.mjs",
     "deploy": "npm run build && sh tools/deploy.sh"

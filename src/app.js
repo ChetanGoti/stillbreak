@@ -46,5 +46,7 @@ export class App {
   rebase() {
     const S = this.sim, r = S.route; if (r.entry && S.s > 260) r.entry = false; if (Math.abs(S.s - 300) < PERIOD) return; const d = S.s > 0 ? PERIOD : -PERIOD, dx = -r.fx * d, dz = -r.fz * d; for (const v of [S.p, this.pp, this.rp, this.cam.foc, this.cam.pos]) { v.x += dx; v.z += dz; } S.s -= d; this.fx.spray.shift(dx, dz); this.fx.wake.shift(-d); this.rush.shift(dx, dz); this.world.shift(d); if (this.fx.vox.L) for (const e of this.fx.vox.L) { e.p.x += dx; e.p.z += dz; }
   }
-  render() { const w = this.world, S = this.sim; this.gfx.look.speed = (clamp((S.speed - 12) / 8) * 0.6 + S.boost * 1.1 + clamp((S.v - 20) / 24) * 0.7) * (this.motion ?? 1); this.gfx.render(this.scene, this.cam.cam, { reflect: this.mode === 'story' && S.s > 120 && S.s < 520, hide: w.hideInReflection }); }
+  /** Draw the whole city once, seen or not, so nothing has to be loaded in the middle of a timed run. */
+  warm() { if (this.warmed) return; this.warmed = true; const was = []; this.worlds.story.group.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); this.render(); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.render(); }
+  render(opts) { const w = this.world, S = this.sim; this.gfx.look.speed = (clamp((S.speed - 12) / 8) * 0.6 + S.boost * 1.1 + clamp((S.v - 20) / 24) * 0.7) * (this.motion ?? 1); this.gfx.render(this.scene, this.cam.cam, { reflect: this.mode === 'story' && S.s > 120 && S.s < 520, hide: w.hideInReflection, ...opts }); }
 }
