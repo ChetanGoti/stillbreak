@@ -9,18 +9,21 @@ const STORY = [
 const RIP = [5.6, 1.35, 1.1, 72, 0.7];
 
 export class ChaseCam {
-  constructor() { this.cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.12, 5200); this.yaw = 0; this.pos = new THREE.Vector3(); this.foc = new THREE.Vector3(); this.orbY = 0; this.orbP = 0; this.k = [5.4, 1.75, 0.5, 62, 0.35]; this.shake = 0; this.roll = 0; this.slope = 0; this.fov = 62; this.motion = 1; this.o = {}; this.fresh = true; }
+  constructor() { this.cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.12, 5200); this.yaw = 0; this.pos = new THREE.Vector3(); this.foc = new THREE.Vector3(); this.orbY = 0; this.orbP = 0; this.k = [5.4, 1.75, 0.5, 62, 0.35]; this.shake = 0; this.roll = 0; this.slope = 0; this.fov = 62; this.motion = 1; this.o = {}; this.fresh = true; this.view = { h: 0, d: 0 }; this.vh = this.vd = 0; /* the player's own height and distance, zero in films */ }
   snap() { this.fresh = true; }
+  /** The player's height, lowered where there is a roof: the wave tube, and the arches over the railway. */
+  room(S, h) { const r = S.route; return r.inWave(S.s) ? h * 0.6 : r.kind === 'story' && S.s > 552 && S.s < 696 ? Math.min(h, 1.1) : h; }
   /** o: optional overrides {dist,h,side,fov,look,yaw,pitch,roll,rate} supplied by a film director. */
   update(S, p, dt, o = this.o) {
     const r = S.route, key = r.kind === 'story' ? track(STORY, S.s, _k) : RIP; const f = this.fresh; const kk = f ? 1 : 1 - Math.exp(-2.6 * dt);
     const want = [o.dist ?? key[0], o.h ?? key[1], o.side ?? key[2], o.fov ?? key[3], o.look ?? key[4]]; const ak = f || o.hard ? 1 : kk; for (let i = 0; i < 5; i++) this.k[i] = lerp(this.k[i], want[i], ak);
-    let [dist, h, side, fov, look] = this.k; const sp = clamp((S.speed - 8) / 11); dist += sp * 0.5 * this.motion + (S.air ? 0.4 : 0);
+    let [dist, h, side, fov, look] = this.k; const sp = clamp((S.speed - 8) / 11); dist += sp * 0.5 * this.motion + (S.air ? 0.4 : 0); const m = this.motion, bo = S.boost * m, ov = clamp((S.v - 20) / 24) * m; dist -= bo * 1.25 + ov * 0.45 - S.kick * 0.9 * m; h -= bo * 0.30; this.swing = damp(this.swing || 0, S.driftAng * m, 5, dt); side += this.swing * 1.1; if (S.burning) this.shake = Math.max(this.shake, 0.30 + ov * 0.25);
+    const vh = this.room(S, this.view.h); this.vh = f ? vh : damp(this.vh, vh, 6, dt); this.vd = f ? this.view.d : damp(this.vd, this.view.d, 6, dt); h += this.vh; dist += this.vd;
     if (f) { this.yaw = S.yaw; this.foc.copy(p); this.slope = 0; }
     this.yaw += wrapPi(S.yaw - this.yaw) * (f ? 1 : 1 - Math.exp(-(S.air ? 2.2 : 5.2) * dt)); this.slope = damp(this.slope, clamp(S.air ? S.vel.y / 26 : S.fw.y, -0.45, 0.4), S.air ? 2.2 : 3.6, dt);
     // focus: tight horizontally, soft vertically so jumps read as height
     if (!f) { const kh = 1 - Math.exp(-26 * dt), kv = 1 - Math.exp(-(S.air ? 9 : 13) * dt); this.foc.x += (p.x + 0 - this.foc.x) * kh + this.vx(S, dt) * (1 - kh); this.foc.z += (p.z - this.foc.z) * kh + this.vz(S, dt) * (1 - kh); this.foc.y += (p.y - this.foc.y) * kv + (S.air ? S.vel.y * dt * (1 - kv) : 0); }
-    const y = this.yaw + this.orbY + (o.yaw || 0), pt = this.orbP + (o.pitch || 0) - this.slope * 0.55, cy = Math.cos(pt); const bx = -Math.sin(y), bz = Math.cos(y), rx = Math.cos(y), rz = Math.sin(y); const flat = Math.abs(wrapPi(this.orbY + (o.yaw || 0))) > 1.5 ? -1 : 1;
+    const y = this.yaw + this.orbY + (o.yaw || 0) + this.swing * 0.34, pt = this.orbP + (o.pitch || 0) - this.slope * 0.55, cy = Math.cos(pt); const bx = -Math.sin(y), bz = Math.cos(y), rx = Math.cos(y), rz = Math.sin(y); const flat = Math.abs(wrapPi(this.orbY + (o.yaw || 0))) > 1.5 ? -1 : 1;
     const c = this.pos.set(this.foc.x + bx * dist * cy + rx * side, this.foc.y + h + dist * Math.sin(pt), this.foc.z + bz * dist * cy + rz * side);
     // stay out of the ground, inside the tube
     r.project(c.x, c.z, S.s, _p); const g = r.ground(_p.s, _p.x, c.y + (r.inWave(_p.s) ? 3 : 0.4), _g); if (g.ok) { const min = g.y + (o.low ? 0.22 : 0.5); if (c.y < min) c.y = min; }
@@ -28,8 +31,8 @@ export class ChaseCam {
     if (r.kind === 'story' && c.y < 14) { const lx = _p.s > 228 && _p.s < 371 ? 7.2 : _p.s >= 371 && _p.s < 494 ? 9.4 : 0; if (lx && Math.abs(_p.x) > lx) r.at(_p.s, clamp(_p.x, -lx, lx), c.y, c); }
     this.shake = Math.max(0, this.shake - dt * 1.6); const sh = this.shake * this.shake * 0.10 * this.motion, t = S.time; const cam = this.cam; cam.position.copy(c); cam.position.x += Math.sin(t * 61) * sh; cam.position.y += Math.sin(t * 73 + 1) * sh;
     _t.set(this.foc.x + Math.sin(this.yaw) * (o.ahead ?? 1.6) * flat, this.foc.y + 0.95 + look * 0.62 + (o.lookY || 0) + this.slope * 1.4, this.foc.z - Math.cos(this.yaw) * (o.ahead ?? 1.6) * flat); if (o.target) _t.lerp(o.target, o.targetK ?? 1); cam.up.set(0, 1, 0); cam.lookAt(_t);
-    this.roll = damp(this.roll, clamp(-S.lean * 0.16 * this.motion, -0.12, 0.12), 4, dt); cam.rotateZ(this.roll + (o.roll || 0));
-    const fv = fov + sp * 6 * this.motion; this.fov = f || o.hard ? fv : damp(this.fov, fv, 4, dt); if (cam.fov !== this.fov) { cam.fov = this.fov; } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.fresh = false;
+    this.roll = damp(this.roll, clamp(-S.lean * 0.16 * this.motion, -0.12, 0.12), 4, dt); cam.rotateZ(this.roll + (o.roll || 0) - this.swing * 0.07);
+    const fv = fov + sp * 6 * m + bo * 14 + ov * 10; this.fov = f || o.hard ? fv : damp(this.fov, fv, 4 + bo * 5, dt); if (cam.fov !== this.fov) { cam.fov = this.fov; } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.fresh = false;
   }
   vx(S, dt) { return S.air ? S.vel.x * dt : Math.sin(S.yaw) * S.v * dt; }
   vz(S, dt) { return S.air ? S.vel.z * dt : -Math.cos(S.yaw) * S.v * dt; }

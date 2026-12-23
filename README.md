@@ -35,8 +35,10 @@ There are two rides. **Ride the city** is the connected 960 m course through sev
 | M | Manual | F | Photo mode |
 | E | Pulse | R | Back to the last safe spot |
 | C, or drag | Look back, look around | Esc | Pause and settings |
+| T | Change the camera view | Scroll | Camera distance |
+| Q | Hold for nitro | V + A / D | Hold and steer to drift |
 
-There are controls for a standard gamepad and for touch. Touch was tested in an emulated phone, and neither has been tried on real hardware. If the frame rate drops, the game lowers its resolution before anything else. Settings has a quality level and a reduced camera motion switch.
+There are controls for a standard gamepad and for touch. Touch was tested in an emulated phone, and neither has been tried on real hardware. If the frame rate drops, the game lowers its resolution before anything else. Settings has camera height and distance, a quality level and a reduced camera motion switch.
 
 ## Films
 

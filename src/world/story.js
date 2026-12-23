@@ -10,11 +10,14 @@ import { Whale, Shoal } from './life.js';
 import * as MC from './machines.js';
 import * as PR from './props.js';
 
+const _box = new Map(), _bb = new THREE.Box3(), _eye = new THREE.Vector3();
 /** Objects hanging in stopped time. They keep their momentum but only move while awake. */
 export class Suspended {
   constructor(group) { this.group = group; this.items = []; this.protos = new Map(); }
   proto(name, make, mats) { let p = this.protos.get(name); if (!p) { const k = new Kit(); make(k); p = k.build(mats, { name }); this.protos.set(name, p); } return p; }
   add(name, make, mats, pos, rot = [0, 0, 0], o = {}) { const g = this.proto(name, make, mats).clone(); g.position.set(...pos); g.rotation.set(rot[0], rot[1], rot[2], 'YXZ'); this.group.add(g); g.updateMatrixWorld(true); const it = { g, home: g.position.clone(), hq: g.quaternion.clone(), v: new THREE.Vector3(...(o.vel || [0, 0, 0])), v0: new THREE.Vector3(...(o.vel || [0, 0, 0])), w: new THREE.Vector3((Math.sin(pos[2]) * 0.5) * (o.spin ?? 0.5), Math.cos(pos[2] * 1.7) * (o.spin ?? 0.5), Math.sin(pos[0] * 2 + pos[2]) * (o.spin ?? 0.5)), grav: o.grav ?? 0.55, floor: o.floor ?? 0, h: o.h ?? 0.3, r: o.r ?? 1, a: 0, moved: false, push: o.push ?? 1, name, lim: o.lim, hits: 0 }; this.items.push(it); return it; }
+  /** Never show the world from inside something: whatever the camera is in goes away until it is out again. */
+  clear(eye) { for (const it of this.items) { const g = it.g; if (!g.visible || g.position.distanceToSquared(eye) > 100) continue; let b = _box.get(it.name); if (!b) { const p = this.protos.get(it.name); b = new THREE.Box3(); p.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); b.union(_bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrix)); } }); _box.set(it.name, b.expandByScalar(0.45)); } g.updateMatrixWorld(); if (b.containsPoint(g.worldToLocal(_eye.copy(eye)))) g.visible = false; } }
   update(dt, app) {
     const S = app.sim, rp = app.rp; for (const it of this.items) { const p = it.g.position; const dx = p.x - rp.x, dy = p.y - rp.y, dz = p.z - rp.z, d2 = dx * dx + dy * dy + dz * dz; it.g.visible = d2 < (it.far || 420) ** 2; if (d2 > 14400) { if (it.moved && d2 > 32400) { p.copy(it.home); it.g.quaternion.copy(it.hq); it.v.copy(it.v0); it.moved = false; it.hits = 0; } continue; } const a = awakeAt(p); it.a = a; if (a < 0.003) continue; it.moved = true; const t = dt * a, d = Math.sqrt(d2);
       if (it.push && d < 5 + it.r) { const f = (1 - d / (5 + it.r)) * S.speed * 0.45 * it.push * dt; it.v.x += dx / d * f; it.v.z += dz / d * f; it.v.y += Math.max(0.1, dy / d) * f * 0.6; }

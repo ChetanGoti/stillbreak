@@ -10,6 +10,7 @@ import { Hero } from './hero/hero.js';
 import { StoryWorld } from './world/story.js';
 import { RiptideWorld } from './world/riptide.js';
 import { FX } from './fx/fx.js';
+import { Rush } from './fx/rush.js';
 import { G } from './core/globals.js';
 import { clamp, damp, lerp } from './core/util.js';
 
@@ -24,7 +25,7 @@ export class App {
     this.scene = new THREE.Scene(); this.sky = new Sky(this.scene, this.gfx.r); this.sky.shadow(this.q.box, this.q.sh); this.mats = makeMats(this.T);
     this.route = { story: new StoryRoute(), riptide: new RiptideRoute() }; this.sim = new Sim(this.route.story); this.input = newInput(); this.cam = new ChaseCam();
     await tick('Building the bicycle'); this.hero = new Hero(this.T); this.scene.add(this.hero.group);
-    await tick('Raising the wave'); this.worlds = { story: new StoryWorld(this) }; await tick('Mooring the pilot boats'); this.worlds.riptide = new RiptideWorld(this); this.scene.add(this.worlds.story.group, this.worlds.riptide.group); this.fx = new FX(this); this.listeners = []; this.setMode('story');
+    await tick('Raising the wave'); this.worlds = { story: new StoryWorld(this) }; await tick('Mooring the pilot boats'); this.worlds.riptide = new RiptideWorld(this); this.scene.add(this.worlds.story.group, this.worlds.riptide.group); this.fx = new FX(this); this.rush = new Rush(this); this.listeners = []; this.setMode('story');
     this.pp = this.sim.p.clone(); this.pq = this.sim.q.clone(); this.rp = new THREE.Vector3(); this.rq = new THREE.Quaternion(); this.time = 0; this.acc = 0; await tick('Holding the second');
   }
   setMode(mode) { this.mode = mode; this.worlds.story.group.visible = mode === 'story'; this.worlds.riptide.group.visible = mode === 'riptide'; const r = this.route[mode]; if (mode === 'riptide') r.entry = true; this.sim.setRoute(r); this.sim.final = false; this.fx.clear(); this.snap(); }
@@ -38,12 +39,12 @@ export class App {
     this.pose(dt);
   }
   pose(dt) {
-    const S = this.sim; this.time += dt; G.uT.value = this.time; G.uWaveT.value = S.route.waveT; G.uWake.value.set(this.rp.x, this.rp.y + 0.8, this.rp.z, 5 + S.speed * 0.75); G.uWakeS.value = S.wake;
-    if (this.mode === 'riptide') this.rebase(); this.hero.update(S, this.rp, this.rq, dt); this.world.update(S, dt, this); for (const e of S.events) this.fx.event(e, this); this.fx.update(dt, this); this.cam.update(S, this.rp, dt); this.sky.follow(this.rp); const ev = S.events; S.events = []; for (const f of this.listeners) for (const e of ev) f(e);
+    const S = this.sim; this.time += dt; G.uT.value = this.time; G.uWaveT.value = S.route.waveT; G.uWake.value.set(this.rp.x, this.rp.y + 0.8, this.rp.z, 5 + S.speed * 0.75 + S.boost * 16); G.uWakeS.value = S.wake;
+    if (this.mode === 'riptide') this.rebase(); this.hero.update(S, this.rp, this.rq, dt); this.world.update(S, dt, this); for (const e of S.events) { this.fx.event(e, this); this.rush.event(e); } this.fx.update(dt, this); this.rush.update(dt, this); this.cam.update(S, this.rp, dt); if (!this.film && this.mode === 'story') this.world.susp.clear(this.cam.cam.position); this.sky.follow(this.rp); const ev = S.events; S.events = []; for (const f of this.listeners) for (const e of ev) f(e);
   }
   /** Riptide has no end: step back one wave period before coordinates grow large. Nothing visible changes. */
   rebase() {
-    const S = this.sim, r = S.route; if (r.entry && S.s > 260) r.entry = false; if (Math.abs(S.s - 300) < PERIOD) return; const d = S.s > 0 ? PERIOD : -PERIOD, dx = -r.fx * d, dz = -r.fz * d; for (const v of [S.p, this.pp, this.rp, this.cam.foc, this.cam.pos]) { v.x += dx; v.z += dz; } S.s -= d; this.fx.spray.shift(dx, dz); this.fx.wake.shift(-d); this.world.shift(d); if (this.fx.vox.L) for (const e of this.fx.vox.L) { e.p.x += dx; e.p.z += dz; }
+    const S = this.sim, r = S.route; if (r.entry && S.s > 260) r.entry = false; if (Math.abs(S.s - 300) < PERIOD) return; const d = S.s > 0 ? PERIOD : -PERIOD, dx = -r.fx * d, dz = -r.fz * d; for (const v of [S.p, this.pp, this.rp, this.cam.foc, this.cam.pos]) { v.x += dx; v.z += dz; } S.s -= d; this.fx.spray.shift(dx, dz); this.fx.wake.shift(-d); this.rush.shift(dx, dz); this.world.shift(d); if (this.fx.vox.L) for (const e of this.fx.vox.L) { e.p.x += dx; e.p.z += dz; }
   }
-  render() { const w = this.world, S = this.sim; this.gfx.look.speed = clamp((S.speed - 12) / 8) * 0.6 * (this.motion ?? 1); this.gfx.render(this.scene, this.cam.cam, { reflect: this.mode === 'story' && S.s > 120 && S.s < 520, hide: w.hideInReflection }); }
+  render() { const w = this.world, S = this.sim; this.gfx.look.speed = (clamp((S.speed - 12) / 8) * 0.6 + S.boost * 1.1 + clamp((S.v - 20) / 24) * 0.7) * (this.motion ?? 1); this.gfx.render(this.scene, this.cam.cam, { reflect: this.mode === 'story' && S.s > 120 && S.s < 520, hide: w.hideInReflection }); }
 }

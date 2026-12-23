@@ -28,14 +28,36 @@ export class Bank {
   }
 }
 
+/**
+ * A reverb made of eight delay lines that feed each other. Convolution works in bursts, and in live play one burst can make the audio thread
+ * miss its deadline until the sound dies. This costs the same small amount in every block.
+ * The feedback matrix keeps energy and every line loses some, so it cannot run away.
+ */
+export class Room {
+  constructor(V, out, { t60, pre, lines, tone, level }) {
+    const c = V.c, dl = (s) => { const n = c.createDelay(Math.max(0.2, s)); n.delayTime.value = s; return n; }; this.in = V.g(1, null); this.out = V.g(level, out); const start = dl(pre); this.in.connect(start);
+    let x = start; for (const [s, k] of [[0.0053, 0.62], [0.0091, 0.6], [0.0137, 0.55]]) { const v = V.g(1, null), d = dl(s), y = V.g(1, null); x.connect(v); v.connect(d); d.connect(y); d.connect(V.g(k, v)); v.connect(V.g(-k, y)); x = y; } // smear each hit before it starts to circulate
+    const L = V.pan(-0.85, this.out), R = V.pan(0.85, this.out), sum = V.g(-2 / lines.length, null);
+    lines.forEach((s, i) => { const d = dl(s), f = c.createBiquadFilter(), g = V.g(Math.pow(10, -3 * s / t60), null), into = V.g(1, d); f.type = 'lowpass'; f.frequency.value = tone; f.Q.value = -3.0103; d.connect(f); f.connect(g); g.connect(into); g.connect(sum); sum.connect(into); x.connect(V.g(i % 4 < 2 ? 0.5 : -0.5, into)); g.connect(i % 2 ? R : L); });
+  }
+}
+
 /** Voices. Every method takes an absolute start time. */
 export class Voices {
-  constructor(ctx, bank) { this.c = ctx; this.b = bank; }
-  g(v, out) { const n = this.c.createGain(); n.gain.value = v; if (out) n.connect(out); return n; }
-  f(type, fr, q, out) { const n = this.c.createBiquadFilter(); n.type = type; n.frequency.value = fr; n.Q.value = q; if (out) n.connect(out); return n; }
-  pan(p, out) { const n = this.c.createStereoPanner(); n.pan.value = p; n.connect(out); return n; }
-  src(buf, t, dur, out, rate = 1, off = 0) { const n = this.c.createBufferSource(); n.buffer = buf; n.playbackRate.value = rate; n.connect(out); n.start(t, off); if (dur) n.stop(t + dur); return n; }
-  osc(type, fr, t, dur, out, det = 0) { const n = this.c.createOscillator(); n.type = type; n.frequency.setValueAtTime(fr, t); n.detune.value = det; n.connect(out); n.start(t); n.stop(t + dur); return n; }
+  constructor(ctx, bank) { this.c = ctx; this.b = bank; this.grp = null; this.open = 0; }
+  /**
+   * Live play. A finished sound stays wired in, and is still computed, until the browser collects garbage, which can take many seconds:
+   * thousands of dead nodes then slow the audio thread until it fails. So everything one call makes is unplugged when its last source ends.
+   */
+  goLive() { this.live = true; const base = ['constructor', 'g', 'f', 'pan', 'src', 'osc', 'env', 'goLive', 'voice', 'own', 'ends']; for (const k of Object.getOwnPropertyNames(Voices.prototype)) if (!base.includes(k)) { const f = this[k]; this[k] = (...a) => this.voice(() => f.apply(this, a)); } }
+  voice(fn) { if (!this.live || this.grp) return fn(); this.grp = { nodes: [], left: 0 }; try { return fn(); } finally { this.grp = null; } }
+  own(n) { if (this.grp) { this.grp.nodes.push(n); this.open++; } return n; }
+  ends(n) { const q = this.grp; if (!q) return n; q.left++; this.open++; n.onended = () => { n.disconnect(); this.open--; if (--q.left === 0) { for (const x of q.nodes) x.disconnect(); this.open -= q.nodes.length; } }; return n; }
+  g(v, out) { const n = this.own(this.c.createGain()); n.gain.value = v; if (out) n.connect(out); return n; }
+  f(type, fr, q, out) { const n = this.own(this.c.createBiquadFilter()); n.type = type; n.frequency.value = fr; n.Q.value = q; if (this.live) for (const k of [n.frequency, n.Q, n.gain, n.detune]) k.automationRate = 'k-rate'; if (out) n.connect(out); return n; } // live, sweeps move once per block: recomputing a filter for every sample is most of its cost
+  pan(p, out) { const n = this.own(this.c.createStereoPanner()); n.pan.value = p; n.connect(out); return n; }
+  src(buf, t, dur, out, rate = 1, off = 0) { const n = this.ends(this.c.createBufferSource()); n.buffer = buf; n.playbackRate.value = rate; n.connect(out); n.start(t, off); if (dur) n.stop(t + dur); return n; }
+  osc(type, fr, t, dur, out, det = 0) { const n = this.ends(this.c.createOscillator()); n.type = type; n.frequency.setValueAtTime(fr, t); n.detune.value = det; if (this.live) n.detune.automationRate = 'k-rate'; n.connect(out); n.start(t); n.stop(t + dur); return n; }
   env(p, t, a, pk, d, end = 0.0001) { p.setValueAtTime(0.0001, t); p.linearRampToValueAtTime(pk, t + a); p.exponentialRampToValueAtTime(Math.max(end, 0.0001), t + a + d); }
 
   kick(t, v, out, o = {}) { const g = this.g(0, out); this.env(g.gain, t, 0.002, v, o.d || 0.32); const s = this.osc('sine', o.f0 || 150, t, 0.6, g); s.frequency.exponentialRampToValueAtTime(o.f1 || 46, t + (o.sw || 0.09)); const c = this.g(0, out); this.env(c.gain, t, 0.001, v * (o.click ?? 0.35), 0.02); this.src(this.b.white, t, 0.04, this.f('bandpass', 2600, 0.8, c), 1, 0.3); }

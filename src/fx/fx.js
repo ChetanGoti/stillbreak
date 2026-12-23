@@ -12,7 +12,7 @@ export class FX {
     this.shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 0 } }, vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'uniform float uA; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),3.5); gl_FragColor=vec4(vec3(0.45,0.95,0.90)*f*uA,1.0); }' })); this.shell.frustumCulled = false; this.shell.visible = false; this.shell.renderOrder = 7; app.scene.add(this.shell); app.worlds.story.hideInReflection.push(this.shell); this.pT = 99; this.flash = 0;
   }
   get wake() { return this.wakes[this.app.mode]; }
-  clear() { this.vox.clear(); this.wakes.story.clear(); this.wakes.riptide.clear(); this.pT = 99; this.spray.life.fill(0); this.app.hero.setVisible(true); }
+  clear() { this.vox.clear(); this.wakes.story.clear(); this.wakes.riptide.clear(); this.pT = 99; this.spray.life.fill(0); this.app.rush?.clear(); this.app.hero.setVisible(true); }
   event(e, app) {
     const S = app.sim; switch (e.type) {
       case 'splash': this.spray.burst(e.p, S.up, _v.set(Math.sin(S.yaw) * S.v, 0, -Math.cos(S.yaw) * S.v), clamp(e.k)); this.wake.ring(e.s, e.x, clamp(e.k)); break;
