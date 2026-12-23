@@ -14,6 +14,10 @@ const TKEYS = [[K('K'), 'Backflip'], [K('I'), 'Frontflip'], [K('J'), 'Barspin'],
 const VIEWS = [['Low', 0, 0], ['Raised', 0.8, 0.3], ['High', 1.9, 1.1], ['Overhead', 3.6, 2.2]], VH = [-0.5, 4], VD = [-1.6, 6];
 const dl = (a) => `<dl class="keys">${a.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 
+/** Links under the start menu. */
+const LINKS = [['Code on GitHub', 'https://github.com/ChetanGoti/stillbreak'], ['Follow on X', 'https://x.com/chetangoti']];
+const links = () => LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join('');
+
 export async function startGame(canvas, P, fonts, loader) {
   const ui = document.getElementById('ui');
   if (!canvas.getContext || !document.createElement('canvas').getContext('webgl2')) { loader.fail('This ride needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.'); window.__ready = true; return; }
@@ -30,7 +34,7 @@ class Game {
   // ---- screens -------------------------------------------------------------
   build() {
     const q = (h) => { const n = el(h); this.ui.append(n); return n; };
-    this.veil = q('<div class="veil"></div>'); this.title = q(`<main class="title"><h1>Stillbreak</h1><p class="sub">Port Aurelia stopped at 18:47:03, one second before the wave. You didn't.</p><ul class="pick"><li><button data-go="story"><b>Ride the city</b><span>Rooftops to harbor</span></button></li><li><button data-go="riptide"><b>Riptide</b><span>One wave, no end</span></button></li><li><button data-go="settings"><b>Settings and controls</b><span></span></button></li></ul></main>`);
+    this.veil = q('<div class="veil"></div>'); this.title = q(`<main class="title"><h1>Stillbreak</h1><p class="sub">Port Aurelia stopped at 18:47:03, one second before the wave. You didn't.</p><ul class="pick"><li><button data-go="story"><b>Ride the city</b><span>Rooftops to harbor</span></button></li><li><button data-go="riptide"><b>Riptide</b><span>One wave, no end</span></button></li><li><button data-go="settings"><b>Settings and controls</b><span></span></button></li></ul><nav class="links" aria-label="Links">${links()}</nav></main>`);
     this.placeEl = q('<div class="place" aria-live="polite" hidden></div>'); this.trickEl = q('<div class="trick" hidden></div>'); this.hintEl = q('<div class="hint" role="status" hidden></div>'); this.hud = q('<div class="hud" hidden><p><b>0</b> km/h</p><div class="tank"><i></i></div><span></span></div>'); this.driftEl = q('<div class="drift" hidden><b>0</b><p></p><div class="chain"><i></i></div></div>');
     this.after = q('<div class="after" hidden><time>18:47:04</time></div>');
     this.bar = q('<div class="bar" hidden><button data-do="view">View</button><button data-do="photo">Photo</button><button data-do="pause">Pause</button></div>');
@@ -65,7 +69,7 @@ class Game {
     else if (t === 'view') { if (this.state === 'ride' || this.state === 'pause' || this.state === 'settings') this.nextView(); } else if (t === 'resume') this.resume(); else if (t === 'blur') { if (this.state === 'ride' && !this.noBlur) this.pause(); } else if (t === 'restart') this.start(this.app.mode); else if (t === 'swap') this.start(this.app.mode === 'story' ? 'riptide' : 'story'); else if (t === 'title' || t === 'closeset') this.home(); else if (t === 'photo') { if (this.state === 'ride' || this.state === 'pause') this.enterPhoto(); else if (this.state === 'photo') this.leavePhoto(); }
     else if (t === 'unphoto') this.leavePhoto(); else if (t === 'save') this.save(); else if (t === 'hide') { this.photoEl.hidden = true; } else if (t === 'reset' && this.state === 'ride' && S.mode === 'ride' && !S.final) { const c = S.lastSafe; S.reset(c.s, c.x, 0); S.steerLock = false; this.app.fx.clear(); this.app.snap(); }
     else if (t === 'drag' || t === 'stick') { const k = t === 'drag' ? 0.005 : 0.045; if (this.state === 'photo') { this.photo.yaw -= a * k; this.photo.pitch = clamp(this.photo.pitch + b * k, -1.2, 1.45); } else if (this.state === 'ride') { const c = this.app.cam; c.orbY = clamp(c.orbY - a * k, -3.1, 3.1); c.orbP = clamp(c.orbP + b * k, -0.35, 1.0); this.orbT = 1.4; } }
-    else if (t === 'wheel' && this.state === 'ride') this.setView(this.view.h, this.view.d + a * 0.004); else if (t === 'wheel' && this.state === 'photo') this.photo.dist = clamp(this.photo.dist * Math.exp(a * 0.0012), 0.7, 40); else if (t === 'nav' && this.state !== 'ride' && this.state !== 'photo') { const L = [...this.ui.querySelectorAll('button')].filter((n) => n.offsetParent), i = L.indexOf(document.activeElement); L[(i + a + L.length) % L.length]?.focus(); } else if (t === 'accept' && this.state !== 'ride' && this.state !== 'photo') document.activeElement?.click?.();
+    else if (t === 'wheel' && this.state === 'ride') this.setView(this.view.h, this.view.d + a * 0.004); else if (t === 'wheel' && this.state === 'photo') this.photo.dist = clamp(this.photo.dist * Math.exp(a * 0.0012), 0.7, 40); else if (t === 'nav' && this.state !== 'ride' && this.state !== 'photo') { const L = [...this.ui.querySelectorAll('button,.links a')].filter((n) => n.offsetParent), i = L.indexOf(document.activeElement); L[(i + a + L.length) % L.length]?.focus(); } else if (t === 'accept' && this.state !== 'ride' && this.state !== 'photo') document.activeElement?.click?.();
   }
   motion() { const c = this.app.cam; c.motion = this.reduced ? 0.15 : 1; this.app.motion = this.reduced ? 0.1 : 1; }
   // ---- photo mode ----------------------------------------------------------
