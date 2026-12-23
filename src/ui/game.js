@@ -21,7 +21,7 @@ const links = () => LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="n
 export async function startGame(canvas, P, fonts, loader) {
   const ui = document.getElementById('ui');
   if (!canvas.getContext || !document.createElement('canvas').getContext('webgl2')) { loader.fail('This ride needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.'); window.__ready = true; return; }
-  const quality = P.get('q') || store.get('quality', matchMedia('(pointer:coarse)').matches ? 'low' : 'high'); await fonts(); const app = (window.app = new App(canvas, { quality })); await app.build(loader.step);
+  const quality = P.get('q') || store.get('quality', matchMedia('(pointer:coarse)').matches ? 'low' : 'high'); await fonts(); await loader.ready(); const app = (window.app = new App(canvas, { quality })); await app.build(loader.step);
   const game = new Game(app, ui, canvas, quality); window.game = game; game.home(); game.run(); window.__ready = true;
   requestAnimationFrame(() => requestAnimationFrame(loader.done)); // the first frame compiles every shader, so stay up until it is drawn
 }
