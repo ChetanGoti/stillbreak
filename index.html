@@ -13,7 +13,19 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>STILLBREAK: The Last Second</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f3e7cd' stroke='%23123c3e' stroke-width='2'/%3E%3Cpath d='M16 16 8.6 20.2M16 16l-9.6-3' stroke='%23123c3e' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M16 16l3.7-11.4' stroke='%23e8501c' stroke-width='1.6'/%3E%3C/svg%3E">
-<style>html,body{margin:0;height:100%;background:#0c1c1e;overflow:hidden}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}</style>
+<style>html,body{margin:0;height:100%;background:#0c1c1e;overflow:hidden}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+#load{position:fixed;inset:0;z-index:9;background:radial-gradient(120% 90% at 78% 18%,#1d4a4c 0,#0f2a2d 46%,#0c1c1e 100%);color:#f5ead2;pointer-events:none;transition:opacity .6s}
+#load.done{opacity:0}
+#load div{position:absolute;left:clamp(22px,6vw,104px);right:clamp(22px,6vw,104px);bottom:max(clamp(26px,9vh,96px),env(safe-area-inset-bottom));max-width:560px}
+#load time{display:block;font:400 clamp(58px,9.2vw,138px)/1 Italiana,Didot,"Bodoni 72",Georgia,serif}
+#load p{margin:10px 0 18px;font:500 19px/1.4 "Barlow Condensed","Avenir Next Condensed",system-ui,sans-serif;color:#d3ccb6}
+#load i{display:block;position:relative;height:3px;overflow:hidden;border-radius:2px;background:rgba(245,234,210,.2)}
+#load b,#load u{position:absolute;inset:0;border-radius:2px}
+#load b{background:#ffb45c;transform:scaleX(0);transform-origin:0 0;transition:transform .35s ease-out}
+#load u{width:30%;background:linear-gradient(90deg,transparent,#fff3dc,transparent);will-change:transform;animation:sweep 1.5s linear infinite}
+#load.fail i{display:none}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(434%)}}
+@media(prefers-reduced-motion:reduce){#load u{animation-duration:5s}}</style>
 </head>
-<body><canvas id="view" aria-label="Game view"></canvas><div id="ui"></div><script type="module" src="/src/main.js"></script></body>
+<body><canvas id="view" aria-label="Game view"></canvas><div id="ui"></div><div id="load" role="status"><div><time>18:47:00</time><p>Loading the city</p><i><b></b><u></u></i></div></div><script type="module" src="/src/main.js"></script></body>
 </html>

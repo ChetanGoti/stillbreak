@@ -19,7 +19,7 @@ export class App {
     this.gfx = new Gfx(canvas, this.q); this.gfx.reflScale = this.q.refl; setAniso(Math.min(film ? 16 : 8, this.gfx.r.capabilities.getMaxAnisotropy())); this.film = film;
   }
   async build(progress = () => {}) {
-    const tick = (n) => { progress(n); return new Promise((r) => setTimeout(r, 0)); };
+    const tick = (n) => { progress(n); return new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); }); /* let the step paint; the timeout covers background tabs */ };
     await tick('Weathering plaster'); this.T = makeTextures(); G.tNoise.value = this.T.noise; G.tWaterN.value = this.T.waterN; G.tRippleN.value = this.T.rippleN;
     this.scene = new THREE.Scene(); this.sky = new Sky(this.scene, this.gfx.r); this.sky.shadow(this.q.box, this.q.sh); this.mats = makeMats(this.T);
     this.route = { story: new StoryRoute(), riptide: new RiptideRoute() }; this.sim = new Sim(this.route.story); this.input = newInput(); this.cam = new ChaseCam();

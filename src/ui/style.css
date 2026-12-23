@@ -14,9 +14,6 @@
 .pick b{font:400 clamp(27px,2.7vw,37px)/1.12 Italiana,serif;transition:color .15s}
 .pick span{color:var(--dim);justify-self:end;text-align:right}
 .pick button:hover b,.pick button:focus-visible b{color:var(--amber)}
-.load{position:absolute;left:clamp(22px,6vw,104px);bottom:clamp(26px,9vh,96px)}
-.load time{display:block;font:400 clamp(50px,9.2vw,138px)/1 Italiana,serif;font-variant-numeric:tabular-nums}
-.load p{margin:8px 0 0;color:var(--dim)}
 #ui .bar button{padding:8px;pointer-events:auto}
 .place{position:absolute;left:0;right:0;top:15vh;text-align:center;font:400 clamp(34px,5.2vw,74px)/1 Italiana,serif;opacity:0;transition:opacity .7s;text-shadow:0 2px 26px rgba(4,22,24,.75)}
 .trick{position:absolute;left:0;right:0;bottom:21vh;text-align:center;font:600 clamp(23px,2.7vw,37px)/1.1 "Barlow Condensed",sans-serif;opacity:0;transition:opacity .22s;text-shadow:0 1px 14px rgba(4,22,24,.9)}

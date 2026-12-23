@@ -12,11 +12,12 @@ const KEYS = [[K('W'), 'Pedal'], [K('Shift'), 'Sprint'], [K('A', 'D'), 'Steer, o
 const TKEYS = [[K('K'), 'Backflip'], [K('I'), 'Frontflip'], [K('J'), 'Barspin'], [K('L'), 'Tailwhip'], [K('U'), 'Tabletop'], [K('O'), 'No-footer'], [K('P'), 'Can-can'], [K('H'), 'No-hander'], [K('G'), 'One-hander'], [K('N'), 'Superman'], [K('B'), 'X-up']];
 const dl = (a) => `<dl class="keys">${a.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 
-export async function startGame(canvas, P, fonts) {
-  const ui = document.getElementById('ui'); const load = el('<div class="load" role="status"><time>18:47:00</time><p>Opening the shutters</p></div>'); ui.append(load); const steps = ['18:47:00', '18:47:01', '18:47:01', '18:47:02', '18:47:02', '18:47:03']; let si = 0;
-  if (!canvas.getContext || !document.createElement('canvas').getContext('webgl2')) { load.querySelector('p').textContent = 'This ride needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.'; window.__ready = true; return; }
-  const quality = P.get('q') || store.get('quality', matchMedia('(pointer:coarse)').matches ? 'low' : 'high'); await fonts(); const app = (window.app = new App(canvas, { quality })); await app.build((n) => { load.querySelector('p').textContent = n; load.querySelector('time').textContent = steps[Math.min(si++, 5)]; });
-  const game = new Game(app, ui, canvas, quality); window.game = game; load.remove(); game.home(); window.__ready = true; game.run();
+export async function startGame(canvas, P, fonts, loader) {
+  const ui = document.getElementById('ui');
+  if (!canvas.getContext || !document.createElement('canvas').getContext('webgl2')) { loader.fail('This ride needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.'); window.__ready = true; return; }
+  const quality = P.get('q') || store.get('quality', matchMedia('(pointer:coarse)').matches ? 'low' : 'high'); await fonts(); const app = (window.app = new App(canvas, { quality })); await app.build(loader.step);
+  const game = new Game(app, ui, canvas, quality); window.game = game; game.home(); game.run(); window.__ready = true;
+  requestAnimationFrame(() => requestAnimationFrame(loader.done)); // the first frame compiles every shader, so stay up until it is drawn
 }
 
 class Game {
