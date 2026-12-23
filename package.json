@@ -1,0 +1,28 @@
+{
+  "name": "stillbreak",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "STILLBREAK: The Last Second. A third-person BMX ride through a city frozen one second before a wave.",
+  "scripts": {
+    "dev": "vite --port 5188 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5189",
+    "test": "node tools/test-sim.mjs && node tools/test-wave.mjs",
+    "film": "node tools/record.mjs",
+    "test:ui": "npm run build && node tools/test-ui.mjs",
+    "deploy": "npm run build && sh tools/deploy.sh"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/bodoni-moda": "^5.3.1",
+    "@fontsource/italiana": "^5.3.1",
+    "@fontsource/limelight": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.43.1",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
